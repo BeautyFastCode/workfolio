@@ -23,5 +23,14 @@ article {
         line-height: 1.8;
         font-size: 1.05rem;
         font-weight: 300;
+
+        a {
+            color: var(--accent-color);
+
+            &:hover,
+            &:focus-visible {
+                color: var(--accent-hover);
+            }
+        }
     }
 }
