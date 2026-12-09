@@ -29,7 +29,7 @@ final readonly class DoctrineTechnologyFinder implements TechnologyFinder
         $rows = $this->entityManager->createQueryBuilder()
             ->select('technologyGroup.id AS groupId')
             ->addSelect('translation.name AS groupName')
-            ->addSelect('item.name AS itemName')
+            ->addSelect('itemTranslation.name AS itemName')
             ->addSelect('item.icon AS itemIcon')
             ->from(TechnologyGroup::class, 'technologyGroup')
             ->leftJoin(
@@ -39,6 +39,12 @@ final readonly class DoctrineTechnologyFinder implements TechnologyFinder
                 'translation.locale = :locale',
             )
             ->leftJoin('technologyGroup.items', 'item')
+            ->leftJoin(
+                'item.translations',
+                'itemTranslation',
+                'WITH',
+                'itemTranslation.locale = :locale',
+            )
             ->where('technologyGroup.highlighted = :highlighted')
             ->setParameter('locale', $locale)
             ->setParameter('highlighted', $highlighted)

@@ -1,5 +1,12 @@
 .technologies {
     .technologies-card {
+        display: flex;
+        flex-wrap: wrap;
+        align-content: center;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem 0.5rem;
+        padding: clamp(0.75rem, 3vw, 1.5rem) min(1.5rem, 2vw);
         background-color: var(--bg-secondary);
         color: var(--text-muted);
 
@@ -10,8 +17,14 @@
 
         i,
         svg {
+            flex-shrink: 0;
             font-size: 1.2rem;
             opacity: 0.8;
+        }
+
+        span {
+            min-width: 0;
+            overflow-wrap: anywhere;
         }
 
         &:hover {

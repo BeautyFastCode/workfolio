@@ -69,10 +69,18 @@ crud:
             singular: Technology
         created_at: Created At
         updated_at: Updated At
-        name: Name
+        name_pl: 'PL: Polski'
+        name_en: 'EN: English'
         position: Positon
         icon: Icon
         translations: Translations
+
+    technology_item_translation:
+        entity_label:
+            plural: Tile translations
+            singular: Tile translation
+        locale: Language
+        name: Name
 
     task:
         entity_label:

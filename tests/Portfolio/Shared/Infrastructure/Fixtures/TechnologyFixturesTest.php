@@ -8,6 +8,7 @@ use App\Portfolio\Shared\Infrastructure\Fixtures\TechnologyFixtures;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyGroup;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyGroupTranslation;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyItem;
+use App\Shared\Domain\LocaleEnum;
 use Doctrine\Bundle\FixturesBundle\Loader\FixturesProvider;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -71,16 +72,20 @@ final class TechnologyFixturesTest extends KernelTestCase
             ],
             $groups,
         ));
-        self::assertSame([
+        $itemNames = [
             'React', 'Node.js', 'TypeScript', 'Express.js',
             'Node.js', 'MongoDB', 'PostgreSQL',
             'Git', 'GitHub', 'Docker', 'VS Code',
             'Node.js', 'MongoDB', 'PostgreSQL',
             'Git', 'GitHub', 'Docker', 'VS Code', 'Node.js', 'MongoDB', 'PostgreSQL',
-        ], array_map(
-            static fn (TechnologyItem $item): string => $item->getName(),
-            $items,
-        ));
+        ];
+
+        foreach (LocaleEnum::cases() as $locale) {
+            self::assertSame($itemNames, array_map(
+                static fn (TechnologyItem $item): ?string => $item->getName($locale),
+                $items,
+            ));
+        }
         self::assertSame('fa-regular fa-face-smile', $items[0]->getIcon());
         self::assertSame(1, $items[0]->getPosition());
         self::assertSame('fa-solid fa-clock', $items[20]->getIcon());

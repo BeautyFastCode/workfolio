@@ -7,6 +7,7 @@ namespace App\Portfolio\Shared\Infrastructure\Fixtures;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyGroup;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyGroupTranslation;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyItem;
+use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyItemTranslation;
 use App\Shared\Domain\LocaleEnum;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Bundle\FixturesBundle\FixtureGroupInterface;
@@ -99,7 +100,12 @@ final class TechnologyFixtures extends Fixture implements FixtureGroupInterface
                 $item = new TechnologyItem();
                 $item->setPosition($itemPosition + 1);
                 $item->setIcon($itemData['icon']);
-                $item->setName($itemData['name']);
+                foreach (LocaleEnum::cases() as $locale) {
+                    $translation = new TechnologyItemTranslation();
+                    $translation->setLocale($locale);
+                    $translation->setName($itemData['name']);
+                    $item->addTranslation($translation);
+                }
 
                 $group->addItem($item);
 

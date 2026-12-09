@@ -6,6 +6,7 @@ namespace App\Tests\Portfolio\ManageTechnologies\UI\Admin;
 
 use App\Identity\Shared\Infrastructure\Persistence\Doctrine\Entity\AdminUser;
 use App\Portfolio\ManageTechnologies\UI\Admin\TechnologyItemCrudController;
+use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyGroup;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -70,7 +71,7 @@ final class TechnologyItemCrudControllerTest extends WebTestCase
         self::assertResponseRedirects('/admin/en/login');
     }
 
-    public function test_administrator_can_open_the_item_and_group_forms(): void
+    public function test_administrator_can_save_and_validate_nested_item_translations(): void
     {
         $administrator = new AdminUser();
         $administrator->setEmail('admin@example.com');
@@ -90,15 +91,64 @@ final class TechnologyItemCrudControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('form[name="TechnologyItem"]');
-        self::assertSelectorExists('[name="TechnologyItem[name]"]');
+        self::assertSelectorExists('[data-form-type-name-placeholder="__translationsname__"]');
         self::assertSelectorExists('[name="TechnologyItem[position]"]');
         self::assertSelectorExists('[name="TechnologyItem[icon]"]');
 
-        $this->client->request('GET', '/admin/en/technology-group/new');
+        $url = '/admin/en/technology-group/new';
+        $crawler = $this->client->request('GET', $url);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('form[name="TechnologyGroup"]');
-        self::assertSelectorExists('.field-collection-add-button');
+        $form = $crawler->filter('form[name="TechnologyGroup"]');
+        $itemPrototype = $form->filter('[data-form-type-name-placeholder="__itemsname__"]')->attr('data-prototype');
+        self::assertNotNull($itemPrototype);
+        self::assertStringContainsString('__translationsname__', $itemPrototype);
+
+        $token = $form->filter('[name="TechnologyGroup[_token]"]')->attr('value');
+        $data = [
+            '_token' => $token,
+            'position' => '1',
+            'highlighted' => '1',
+            'translations' => [['locale' => 'en', 'name' => 'E-commerce integrations']],
+            'items' => [[
+                'position' => '1',
+                'icon' => 'fa-solid fa-credit-card',
+                'translations' => [
+                    ['locale' => 'pl', 'name' => 'Płatności'],
+                    ['locale' => 'pl', 'name' => 'Payments'],
+                ],
+            ]],
+        ];
+        $withoutTranslations = $data;
+        $withoutTranslations['items'][0]['translations'] = [];
+        $this->client->request('POST', $url, ['TechnologyGroup' => $withoutTranslations]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'Add at least one translation.');
+
+        $this->client->request('POST', $url, ['TechnologyGroup' => $data]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'A translation for "PL" already exists.');
+        $repository = $this->entityManager->getRepository(TechnologyGroup::class);
+        self::assertSame(0, $repository->count());
+
+        $data['items'][0]['translations'][1]['locale'] = 'en';
+        $this->client->request('POST', $url, ['TechnologyGroup' => $data]);
+
+        self::assertResponseRedirects();
+        $this->entityManager->clear();
+        $group = $repository->findOneBy([]);
+        self::assertInstanceOf(TechnologyGroup::class, $group);
+        $item = $group->getItems()->first();
+        self::assertNotFalse($item);
+        self::assertSame('Płatności', $item->getNamePl());
+        self::assertSame('Payments', $item->getNameEn());
+
+        $this->client->request('GET', '/admin/en/technology-item/'.$item->getId().'/edit');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('[name="TechnologyItem[translations][0][locale]"]');
+        self::assertSelectorExists('[name="TechnologyItem[translations][0][name]"]');
     }
 
     private static function controllerMethod(string $action): string

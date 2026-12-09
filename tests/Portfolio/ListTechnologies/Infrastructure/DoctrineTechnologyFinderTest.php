@@ -10,6 +10,7 @@ use App\Portfolio\ListTechnologies\Infrastructure\DoctrineTechnologyFinder;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyGroup;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyGroupTranslation;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyItem;
+use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyItemTranslation;
 use App\Shared\Domain\LocaleEnum;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -44,12 +45,13 @@ final class DoctrineTechnologyFinderTest extends KernelTestCase
 
     public function test_it_filters_and_orders_groups_and_items_for_both_locales(): void
     {
-        $this->persistGroup(3, false, ['Other', 'Pozostałe'], [['Hidden', null, 1]]);
+        $this->persistGroup(3, false, ['Other', 'Pozostałe'], [[['Hidden', 'Ukryta'], null, 1]]);
         $this->persistGroup(2, true, ['Backend', 'Zaplecze'], [
-            ['Symfony', 'symfony-icon', 2],
-            ['PHP', null, 1],
+            [['Symfony', 'Symfony'], 'symfony-icon', 2],
+            [[null, 'Płatności'], 'payments-icon', 3],
+            [['PHP', 'PHP'], null, 1],
         ]);
-        $this->persistGroup(1, true, ['Frontend', 'Interfejs'], [['Twig', 'twig-icon', 1]]);
+        $this->persistGroup(1, true, ['Frontend', 'Interfejs'], [[['Twig', 'Twig'], 'twig-icon', 1]]);
 
         self::assertEquals([
             new TechnologyGroupView('Frontend', [new TechnologyItemView('Twig', 'twig-icon')]),
@@ -63,6 +65,7 @@ final class DoctrineTechnologyFinderTest extends KernelTestCase
             new TechnologyGroupView('Zaplecze', [
                 new TechnologyItemView('PHP', null),
                 new TechnologyItemView('Symfony', 'symfony-icon'),
+                new TechnologyItemView('Płatności', 'payments-icon'),
             ]),
         ], $this->finder->find('pl', true));
         self::assertEquals([
@@ -81,7 +84,7 @@ final class DoctrineTechnologyFinderTest extends KernelTestCase
 
     public function test_it_executes_one_filtered_locale_and_position_ordered_query(): void
     {
-        $this->persistGroup(1, true, ['Backend', 'Zaplecze'], [['PHP', null, 1]]);
+        $this->persistGroup(1, true, ['Backend', 'Zaplecze'], [[['PHP', 'PHP'], null, 1]]);
         $debugDataHolder = self::getContainer()->get('doctrine.debug_data_holder');
         self::assertInstanceOf(DebugDataHolder::class, $debugDataHolder);
         $debugDataHolder->reset();
@@ -100,6 +103,7 @@ final class DoctrineTechnologyFinderTest extends KernelTestCase
         $sql = $queries[0]['sql'];
         self::assertStringContainsString('FROM app_technology_group ', $sql);
         self::assertStringContainsString('LEFT JOIN app_technology_group_translation ', $sql);
+        self::assertStringContainsString('LEFT JOIN app_technology_item_translation ', $sql);
         self::assertStringContainsString('LEFT JOIN app_technology_item ', $sql);
         self::assertStringContainsString('highlighted', $sql);
         self::assertStringContainsString('locale', $sql);
@@ -107,8 +111,8 @@ final class DoctrineTechnologyFinderTest extends KernelTestCase
     }
 
     /**
-     * @param array{?string, ?string}           $translations
-     * @param list<array{string, ?string, int}> $items
+     * @param array{?string, ?string}                            $translations
+     * @param list<array{array{?string, ?string}, ?string, int}> $items
      */
     private function persistGroup(
         int $position,
@@ -131,9 +135,20 @@ final class DoctrineTechnologyFinderTest extends KernelTestCase
             $group->addTranslation($translation);
         }
 
-        foreach ($items as [$name, $icon, $itemPosition]) {
+        foreach ($items as [$names, $icon, $itemPosition]) {
             $item = new TechnologyItem();
-            $item->setName($name);
+
+            foreach ([LocaleEnum::EN, LocaleEnum::PL] as $index => $locale) {
+                if ($names[$index] === null) {
+                    continue;
+                }
+
+                $translation = new TechnologyItemTranslation();
+                $translation->setLocale($locale);
+                $translation->setName($names[$index]);
+                $item->addTranslation($translation);
+            }
+
             $item->setIcon($icon);
             $item->setPosition($itemPosition);
             $group->addItem($item);

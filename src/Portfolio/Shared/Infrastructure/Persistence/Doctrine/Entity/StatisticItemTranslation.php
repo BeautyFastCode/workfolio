@@ -33,7 +33,7 @@ class StatisticItemTranslation extends BaseEntity implements TranslationInterfac
 
     #[ORM\Column(name: 'name', type: Types::STRING, length: 255)]
     #[Assert\NotBlank]
-    #[Assert\Length(min: 10, max: 255)]
+    #[Assert\Length(min: 3, max: 255)]
     private string $name = '';
 
     /**

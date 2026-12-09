@@ -69,10 +69,18 @@ crud:
             singular: Technologia
         created_at: Utworzono o
         updated_at: Zaktualizowano o
-        name: Nazwa
+        name_pl: 'PL: Polski'
+        name_en: 'EN: English'
         position: Pozycja
         icon: Ikonka
         translations: Tłumaczenia
+
+    technology_item_translation:
+        entity_label:
+            plural: Tłumaczenia kafelków
+            singular: Tłumaczenie kafelka
+        locale: Język
+        name: Nazwa
 
     task:
         entity_label:

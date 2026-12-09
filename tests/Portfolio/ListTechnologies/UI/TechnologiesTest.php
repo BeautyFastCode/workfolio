@@ -14,6 +14,7 @@ use App\Portfolio\ListTechnologies\UI\Technologies;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyGroup;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyGroupTranslation;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyItem;
+use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TechnologyItemTranslation;
 use App\Shared\Domain\LocaleEnum;
 use App\Shared\UI\TurboFrame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -69,10 +70,11 @@ final class TechnologiesTest extends WebTestCase
 
     public function test_html_preserves_filters_order_both_locales_missing_translation_and_null_icon(): void
     {
-        $this->persistGroup(3, false, ['Other', 'Pozostałe'], [['Docker', 'docker-icon', 1]]);
+        $this->persistGroup(3, false, ['Other', 'Pozostałe'], [[['Docker', 'Docker'], 'docker-icon', 1]]);
         $this->persistGroup(2, true, ['Backend', 'Zaplecze'], [
-            ['Symfony', 'symfony-icon', 2],
-            ['PHP', null, 1],
+            [['Symfony', 'Symfony'], 'symfony-icon', 2],
+            [[null, 'Płatności'], 'payments-icon', 3],
+            [['PHP', 'PHP'], null, 1],
         ]);
         $this->persistGroup(1, true, [null, 'Tylko polski'], []);
 
@@ -86,12 +88,13 @@ final class TechnologiesTest extends WebTestCase
         self::assertSame(['Docker'], $this->texts($english->filter('.technologies')->eq(1)->filter('span')));
         self::assertSelectorExists('.technologies i.symfony-icon');
         self::assertSelectorExists('.technologies i.docker-icon');
-        self::assertSelectorCount(3, '.technologies i');
+        self::assertSelectorCount(2, '.technologies i');
 
         $polish = $this->requestPage('/pl/technologies-page');
 
         self::assertResponseIsSuccessful();
         self::assertSame(['Tylko polski', 'Zaplecze'], $this->texts($polish->filter('.technologies')->eq(0)->filter('h5')));
+        self::assertSame(['PHP', 'Symfony', 'Płatności'], $this->texts($polish->filter('.technologies')->eq(0)->filter('span')));
         self::assertSame(['Pozostałe'], $this->texts($polish->filter('.technologies')->eq(1)->filter('h5')));
     }
 
@@ -107,8 +110,8 @@ final class TechnologiesTest extends WebTestCase
 
     public function test_full_rendering_executes_one_shaped_query_per_component(): void
     {
-        $this->persistGroup(1, true, ['Backend', 'Zaplecze'], [['PHP', null, 1]]);
-        $this->persistGroup(2, false, ['Other', 'Pozostałe'], [['Docker', null, 1]]);
+        $this->persistGroup(1, true, ['Backend', 'Zaplecze'], [[['PHP', 'PHP'], null, 1]]);
+        $this->persistGroup(2, false, ['Other', 'Pozostałe'], [[['Docker', 'Docker'], null, 1]]);
         $this->client->enableProfiler();
 
         $this->requestPage('/en/technologies-page');
@@ -136,6 +139,7 @@ final class TechnologiesTest extends WebTestCase
 
         foreach ($technologyQueries as $query) {
             self::assertStringContainsString('LEFT JOIN app_technology_group_translation ', $query['sql']);
+            self::assertStringContainsString('LEFT JOIN app_technology_item_translation ', $query['sql']);
             self::assertStringContainsString('LEFT JOIN app_technology_item ', $query['sql']);
             self::assertStringContainsString('highlighted', $query['sql']);
             self::assertStringContainsString('locale', $query['sql']);
@@ -163,8 +167,8 @@ final class TechnologiesTest extends WebTestCase
     }
 
     /**
-     * @param array{?string, ?string}           $translations
-     * @param list<array{string, ?string, int}> $items
+     * @param array{?string, ?string}                            $translations
+     * @param list<array{array{?string, ?string}, ?string, int}> $items
      */
     private function persistGroup(
         int $position,
@@ -187,9 +191,20 @@ final class TechnologiesTest extends WebTestCase
             $group->addTranslation($translation);
         }
 
-        foreach ($items as [$name, $icon, $itemPosition]) {
+        foreach ($items as [$names, $icon, $itemPosition]) {
             $item = new TechnologyItem();
-            $item->setName($name);
+
+            foreach ([LocaleEnum::EN, LocaleEnum::PL] as $index => $locale) {
+                if ($names[$index] === null) {
+                    continue;
+                }
+
+                $translation = new TechnologyItemTranslation();
+                $translation->setLocale($locale);
+                $translation->setName($names[$index]);
+                $item->addTranslation($translation);
+            }
+
             $item->setIcon($icon);
             $item->setPosition($itemPosition);
             $group->addItem($item);
