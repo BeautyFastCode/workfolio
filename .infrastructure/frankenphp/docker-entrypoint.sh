@@ -1,6 +1,11 @@
 #!/bin/sh
 set -e
 
+if { [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; } && [ "${MONOLOG_STREAM:-}" = '/proc/1/fd/2' ]; then
+	# Let Symfony use the php://stderr default from .env for CLI commands.
+	unset MONOLOG_STREAM
+fi
+
 if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 	###> dunglas/symfony-docker ###
 	# Install the project the first time PHP is started

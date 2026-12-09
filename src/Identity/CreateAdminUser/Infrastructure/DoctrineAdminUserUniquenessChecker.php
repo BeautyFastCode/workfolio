@@ -42,6 +42,6 @@ final readonly class DoctrineAdminUserUniquenessChecker implements AdminUserUniq
             }
         }
 
-        return array_values($conflicts);
+        return $conflicts;
     }
 }

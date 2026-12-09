@@ -41,7 +41,7 @@ services:
     <<: *dev-runtime
 
   mailpit:
-    image: axllent/mailpit
+    image: axllent/mailpit:v1.34.0
     restart: unless-stopped
     volumes:
       - mailpit_data:/data

@@ -22,7 +22,8 @@
 	}
 
 	root /app/public
-	encode zstd br gzip
+	@compressible not path /.well-known/mercure /.well-known/mercure/*
+	encode @compressible zstd br gzip
 
 	mercure {
 		# Share the hub transport between the public site and the internal php:80 address.

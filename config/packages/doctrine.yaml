@@ -19,37 +19,34 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Contact/Shared/Infrastructure/Persistence/Doctrine/Entity'
                 prefix: 'App\Contact\Shared\Infrastructure\Persistence\Doctrine\Entity'
-                alias: Contact
             CallToAction:
                 type: attribute
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/CallToAction/Shared/Infrastructure/Persistence/Doctrine/Entity'
                 prefix: 'App\CallToAction\Shared\Infrastructure\Persistence\Doctrine\Entity'
-                alias: CallToAction
             Content:
                 type: attribute
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Content/Shared/Infrastructure/Persistence/Doctrine/Entity'
                 prefix: 'App\Content\Shared\Infrastructure\Persistence\Doctrine\Entity'
-                alias: Content
             Portfolio:
                 type: attribute
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Portfolio/Shared/Infrastructure/Persistence/Doctrine/Entity'
                 prefix: 'App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity'
-                alias: Portfolio
             Identity:
                 type: attribute
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Identity/Shared/Infrastructure/Persistence/Doctrine/Entity'
                 prefix: 'App\Identity\Shared\Infrastructure\Persistence\Doctrine\Entity'
-                alias: Identity
 
 when@test:
     doctrine:
         dbal:
             # "TEST_TOKEN" is typically set by ParaTest
             dbname_suffix: '_test%env(default::TEST_TOKEN)%'
+        orm:
+            use_schema_editor_api: true
 
 when@prod:
     doctrine:
