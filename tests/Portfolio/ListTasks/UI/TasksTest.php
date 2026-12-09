@@ -21,9 +21,11 @@ use App\Shared\UI\TurboFrame;
 use App\Shared\UI\Twig\LocaleProvider;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\BackupGlobals;
 use Symfony\Bridge\Doctrine\DataCollector\DoctrineDataCollector;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Profiler\Profile;
@@ -33,13 +35,19 @@ use Symfony\Component\HttpKernel\Profiler\Profile;
  *
  * @covers \App\Portfolio\ListTasks\UI\Tasks
  */
+#[BackupGlobals(true)]
 final class TasksTest extends WebTestCase
 {
     private KernelBrowser $client;
     private EntityManagerInterface $entityManager;
+    private ?string $uploadDir = null;
 
     protected function setUp(): void
     {
+        $this->uploadDir = sys_get_temp_dir().'/workfolio-uploads-'.bin2hex(random_bytes(16));
+        new Filesystem()->mkdir($this->uploadDir, 0o700);
+        $_ENV['IMAGE_UPLOAD_DIR'] = $this->uploadDir;
+
         $this->client = self::createClient(['debug' => true]);
         $this->client->disableReboot();
 
@@ -55,6 +63,15 @@ final class TasksTest extends WebTestCase
         }
 
         $entityManager->flush();
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->uploadDir !== null) {
+            new Filesystem()->remove($this->uploadDir);
+        }
+
+        parent::tearDown();
     }
 
     public function test_component_is_a_thin_adapter_from_current_locale_to_the_handler(): void
@@ -84,17 +101,28 @@ final class TasksTest extends WebTestCase
     public function test_rendered_tasks_preserve_order_locales_thumbnail_fallback_and_labels(): void
     {
         $this->persistTasksPage();
-        $this->persistTask(2, 'second.webp', ['Second', 'Second description', 'PHP', 'Second impact'], ['Drugi', 'Drugi opis', 'PHP', 'Drugi wpływ']);
-        $this->persistTask(1, null, ['First', 'First description', 'SQL', 'First impact'], ['Pierwszy', 'Pierwszy opis', 'SQL', 'Pierwszy wpływ']);
+        $filesystem = new Filesystem();
+        foreach (['second.webp', 'paired.webp', 'light-variant.png'] as $image) {
+            $filesystem->dumpFile($this->uploadDir.'/'.$image, '');
+        }
+
+        $this->persistTask(3, 'paired.webp', ['Third', null, 'PHP', 'Third impact'], ['Trzeci', null, 'PHP', 'Trzeci wpływ'], 'light-variant.png');
+        $this->persistTask(2, 'second.webp', ['Second', 'Second description', 'PHP', 'Second impact'], ['Drugi', 'Drugi opis', 'PHP', 'Drugi wpływ'], 'missing-light.webp');
+        $this->persistTask(1, 'missing.webp', ['First', 'First description', 'SQL', 'First impact'], ['Pierwszy', 'Pierwszy opis', 'SQL', 'Pierwszy wpływ']);
 
         $this->requestTasksPage('/en/tasks-page');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorCount(2, '#turbo_frame_page_content .row.g-4 h3');
+        self::assertSelectorCount(3, '#turbo_frame_page_content .row.g-4 h3');
         self::assertSelectorTextSame('#turbo_frame_page_content .row.g-4 > .col-md-9:nth-child(2) h3', 'First');
         self::assertSelectorTextSame('#turbo_frame_page_content .row.g-4 > .col-md-9:nth-child(4) h3', 'Second');
+        self::assertSelectorTextSame('#turbo_frame_page_content .row.g-4 > .col-md-9:nth-child(6) h3', 'Third');
         self::assertSelectorExists('#turbo_frame_page_content .row.g-4 .image-x-fallback');
         self::assertSelectorExists('#turbo_frame_page_content .row.g-4 img[src="/uploads/images/second.webp"][alt="Second"]');
+        self::assertSelectorExists('#turbo_frame_page_content img[data-controller="themed-image"][alt="Third"][loading="lazy"]:not([src])');
+        self::assertSelectorExists('#turbo_frame_page_content img[data-themed-image-dark-value="/uploads/images/paired.webp"][data-themed-image-light-value="/uploads/images/light-variant.png"]');
+        self::assertSelectorNotExists('#turbo_frame_page_content img[src="/uploads/images/paired.webp"]');
+        self::assertSelectorNotExists('#turbo_frame_page_content img[src="/uploads/images/light-variant.png"]');
         self::assertSelectorTextContains('#turbo_frame_page_content .row.g-4', 'Tools: SQL');
         self::assertSelectorTextContains('#turbo_frame_page_content .row.g-4', 'Measurable Impact: First impact');
 
@@ -103,7 +131,9 @@ final class TasksTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextSame('#turbo_frame_page_content .row.g-4 > .col-md-9:nth-child(2) h3', 'Pierwszy');
         self::assertSelectorTextSame('#turbo_frame_page_content .row.g-4 > .col-md-9:nth-child(4) h3', 'Drugi');
+        self::assertSelectorTextSame('#turbo_frame_page_content .row.g-4 > .col-md-9:nth-child(6) h3', 'Trzeci');
         self::assertSelectorExists('#turbo_frame_page_content .row.g-4 img[src="/uploads/images/second.webp"][alt="Drugi"]');
+        self::assertSelectorExists('#turbo_frame_page_content img[data-themed-image-light-value="/uploads/images/light-variant.png"][alt="Trzeci"]:not([src])');
         self::assertSelectorTextContains('#turbo_frame_page_content .row.g-4', 'Narzędzia: SQL');
         self::assertSelectorTextContains('#turbo_frame_page_content .row.g-4', 'Mierzalny wpływ: Pierwszy wpływ');
     }
@@ -207,10 +237,12 @@ final class TasksTest extends WebTestCase
         ?string $thumbnail,
         array $english,
         array $polish,
+        ?string $thumbnailLight = null,
     ): void {
         $task = new Task();
         $task->setPosition($position);
         $task->setThumbnail($thumbnail);
+        $task->setThumbnailLight($thumbnailLight);
         $this->addTranslation($task, LocaleEnum::EN, ...$english);
         $this->addTranslation($task, LocaleEnum::PL, ...$polish);
         $this->entityManager->persist($task);

@@ -20,6 +20,7 @@ final readonly class DoctrineTaskFinder implements TaskFinder
         /**
          * @var list<array{
          *     thumbnail: ?string,
+         *     thumbnailLight: ?string,
          *     name: ?string,
          *     description: ?string,
          *     tools: ?string,
@@ -28,6 +29,7 @@ final readonly class DoctrineTaskFinder implements TaskFinder
          */
         $rows = $this->entityManager->createQueryBuilder()
             ->select('task.thumbnail AS thumbnail')
+            ->addSelect('task.thumbnailLight AS thumbnailLight')
             ->addSelect('translation.name AS name')
             ->addSelect('translation.description AS description')
             ->addSelect('translation.tools AS tools')
@@ -52,6 +54,7 @@ final readonly class DoctrineTaskFinder implements TaskFinder
                 $row['description'],
                 $row['tools'],
                 $row['impact'],
+                $row['thumbnailLight'],
             ),
             $rows,
         );

@@ -1,7 +1,10 @@
 {% set locale = locale_provider.current %}
 
 <!DOCTYPE html>
-<html lang="{{ locale.value }}">
+<html lang="{{ locale.value }}"
+    {{ stimulus_controller('image-source-reset') }}
+    {{ stimulus_action('image-source-reset', 'clearSources', 'turbo:before-render@document') }}
+>
     <head>
         <meta charset="UTF-8">
         <title>{% block title %}{{ 'site_name'|trans }}{% endblock %}</title>

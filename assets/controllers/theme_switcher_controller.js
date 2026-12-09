@@ -20,5 +20,6 @@ export default class extends Controller {
 
     applyTheme(theme) {
         document.documentElement.setAttribute('data-bs-theme', theme);
+        document.dispatchEvent(new Event('theme:change'));
     }
 }

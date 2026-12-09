@@ -24,7 +24,8 @@ final readonly class DoctrineLayoutContentFinder implements LayoutContentFinder
          *     blockName: ?string,
          *     blockPosition: ?int,
          *     blockContent: ?string,
-         *     blockImage: ?string
+         *     blockImage: ?string,
+         *     blockImageLight: ?string
          * }> $rows
          */
         $rows = $this->entityManager->createQueryBuilder()
@@ -33,6 +34,7 @@ final readonly class DoctrineLayoutContentFinder implements LayoutContentFinder
             ->addSelect('block.position AS blockPosition')
             ->addSelect('translation.content AS blockContent')
             ->addSelect('translation.image AS blockImage')
+            ->addSelect('translation.imageLight AS blockImageLight')
             ->from(BlockCollection::class, 'collection')
             ->leftJoin('collection.blocks', 'block')
             ->leftJoin(
@@ -64,6 +66,7 @@ final readonly class DoctrineLayoutContentFinder implements LayoutContentFinder
                 $row['blockName'],
                 $row['blockContent'],
                 $row['blockImage'],
+                $row['blockImageLight'],
             );
         }
 

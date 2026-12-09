@@ -38,6 +38,10 @@ class Task extends BaseEntity implements PositionableInterface, TranslatableInte
     #[Assert\Length(max: 255)]
     private ?string $thumbnail = null;
 
+    #[ORM\Column(name: 'thumbnail_light', type: Types::STRING, length: 255, nullable: true)]
+    #[Assert\Length(max: 255)]
+    private ?string $thumbnailLight = null;
+
     /**
      * @var Collection<int, TaskTranslation>
      */
@@ -137,5 +141,15 @@ class Task extends BaseEntity implements PositionableInterface, TranslatableInte
     public function setThumbnail(?string $thumbnail): void
     {
         $this->thumbnail = $thumbnail;
+    }
+
+    public function getThumbnailLight(): ?string
+    {
+        return $this->thumbnailLight;
+    }
+
+    public function setThumbnailLight(?string $thumbnailLight): void
+    {
+        $this->thumbnailLight = $thumbnailLight;
     }
 }

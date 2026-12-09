@@ -89,7 +89,8 @@ crud:
         created_at: Utworzono o
         updated_at: Zaktualizowano o
         position: Pozycja
-        thumbnail: Miniaturka
+        thumbnail: Miniatura bazowa
+        thumbnail_light: Miniatura dla jasnego motywu
         name_pl: 'PL: Polski'
         name_en: 'EN: English'
         translations: Tłumaczenia

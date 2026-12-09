@@ -89,7 +89,8 @@ crud:
         created_at: Created At
         updated_at: Updated At
         position: Positon
-        thumbnail: Thumbnail
+        thumbnail: Default thumbnail
+        thumbnail_light: Light theme thumbnail
         name_pl: 'PL: Polski'
         name_en: 'EN: English'
         translations: Translations

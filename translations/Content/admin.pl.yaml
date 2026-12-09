@@ -76,4 +76,5 @@ crud:
             singular: Tłumaczenia dla bloku
         locale: Język
         content: Treść
-        image: Obrazek
+        image: Obraz bazowy
+        image_light: Obraz dla jasnego motywu

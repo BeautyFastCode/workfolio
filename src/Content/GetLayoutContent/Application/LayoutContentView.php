@@ -24,6 +24,11 @@ final readonly class LayoutContentView
         return $this->block($name)?->image;
     }
 
+    public function blockImageLight(string $name): ?string
+    {
+        return $this->block($name)?->imageLight;
+    }
+
     private function block(string $name): ?LayoutContentBlockView
     {
         foreach ($this->blocks as $block) {

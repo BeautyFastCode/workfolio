@@ -20,9 +20,11 @@ use App\Shared\Domain\LocaleEnum;
 use App\Shared\UI\Twig\LocaleProvider;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\BackupGlobals;
 use Symfony\Bridge\Doctrine\DataCollector\DoctrineDataCollector;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Profiler\Profile;
@@ -33,13 +35,19 @@ use Symfony\Component\HttpKernel\Profiler\Profile;
  * @covers \App\Content\GetLayoutContent\UI\Footer
  * @covers \App\Content\GetLayoutContent\UI\Header
  */
+#[BackupGlobals(true)]
 final class LayoutComponentsTest extends WebTestCase
 {
     private KernelBrowser $client;
     private EntityManagerInterface $entityManager;
+    private ?string $uploadDir = null;
 
     protected function setUp(): void
     {
+        $this->uploadDir = sys_get_temp_dir().'/workfolio-uploads-'.bin2hex(random_bytes(16));
+        new Filesystem()->mkdir($this->uploadDir, 0o700);
+        $_ENV['IMAGE_UPLOAD_DIR'] = $this->uploadDir;
+
         $this->client = self::createClient(['debug' => true]);
         $this->client->disableReboot();
 
@@ -47,6 +55,15 @@ final class LayoutComponentsTest extends WebTestCase
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
         $this->entityManager = $entityManager;
         new SchemaTool($entityManager)->createSchema($entityManager->getMetadataFactory()->getAllMetadata());
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->uploadDir !== null) {
+            new Filesystem()->remove($this->uploadDir);
+        }
+
+        parent::tearDown();
     }
 
     public function test_header_and_footer_are_thin_adapters_for_the_same_layout_handler(): void
@@ -93,6 +110,11 @@ final class LayoutComponentsTest extends WebTestCase
         $this->persistPage();
         $this->persistPopulatedLayout();
 
+        $filesystem = new Filesystem();
+        foreach (['portrait-en.webp', 'portrait-light-en.png', 'portrait-pl.webp'] as $image) {
+            $filesystem->dumpFile($this->uploadDir.'/'.$image, '');
+        }
+
         $this->client->request('GET', '/en/page');
 
         self::assertResponseIsSuccessful();
@@ -100,7 +122,10 @@ final class LayoutComponentsTest extends WebTestCase
         self::assertSelectorTextSame('header h1', 'English title');
         self::assertSelectorTextSame('header h2', 'English subtitle');
         self::assertSelectorTextSame('header p', 'English about');
-        self::assertSelectorExists('header img[src="/uploads/images/portrait-en.webp"][alt="English portrait"]');
+        self::assertSelectorExists('header img[data-controller="themed-image"][alt="English portrait"][loading="lazy"]:not([src])');
+        self::assertSelectorExists('header img[data-themed-image-dark-value="/uploads/images/portrait-en.webp"][data-themed-image-light-value="/uploads/images/portrait-light-en.png"]');
+        self::assertSelectorNotExists('header img[src="/uploads/images/portrait-en.webp"]');
+        self::assertSelectorNotExists('header img[src="/uploads/images/portrait-light-en.png"]');
         self::assertSelectorTextContains('footer .tracking-wider', 'Copyright EN');
 
         $this->client->request('GET', '/pl/page');
@@ -111,6 +136,7 @@ final class LayoutComponentsTest extends WebTestCase
         self::assertSelectorTextSame('header h2', 'Polski podtytuł');
         self::assertSelectorTextSame('header p', 'Polski opis');
         self::assertSelectorExists('header img[src="/uploads/images/portrait-pl.webp"][alt="Polski portret"]');
+        self::assertSelectorNotExists('header img[data-controller="themed-image"]');
         self::assertSelectorTextContains('footer .tracking-wider', 'Copyright PL');
     }
 
@@ -194,7 +220,7 @@ final class LayoutComponentsTest extends WebTestCase
         $this->addBlock($header, 'about', 4, ['English about', 'Polski opis']);
         $this->addBlock($header, 'title', 2, ['English title', 'Polski tytuł']);
         $this->addBlock($header, 'site_name', 1, ['Workfolio EN', 'Workfolio PL']);
-        $this->addBlock($header, 'image', 5, ['English portrait', 'Polski portret'], ['portrait-en.webp', 'portrait-pl.webp']);
+        $this->addBlock($header, 'image', 5, ['English portrait', 'Polski portret'], ['portrait-en.webp', 'missing.webp'], ['portrait-light-en.png', 'portrait-pl.webp']);
         $this->addBlock($header, 'subtitle', 3, ['English subtitle', 'Polski podtytuł']);
 
         $footer = $this->newCollection('footer');
@@ -222,6 +248,7 @@ final class LayoutComponentsTest extends WebTestCase
     /**
      * @param array{string, string}   $content
      * @param array{?string, ?string} $images
+     * @param array{?string, ?string} $lightImages
      */
     private function addBlock(
         BlockCollection $collection,
@@ -229,6 +256,7 @@ final class LayoutComponentsTest extends WebTestCase
         int $position,
         array $content,
         array $images = [null, null],
+        array $lightImages = [null, null],
     ): void {
         $block = new Block();
         $block->setName($name);
@@ -240,6 +268,7 @@ final class LayoutComponentsTest extends WebTestCase
             $translation->setLocale($locale);
             $translation->setContent($content[$index]);
             $translation->setImage($images[$index]);
+            $translation->setImageLight($lightImages[$index]);
             $block->addTranslation($translation);
         }
 

@@ -45,18 +45,22 @@ class TaskCrudController extends AbstractCrudController
     {
         yield IntegerField::new('position', 'crud.task.position');
 
-        yield ImageField::new('thumbnail', 'crud.task.thumbnail')
-            ->setBasePath('/'.$this->basePath)
-            ->setUploadDir('/'.$this->uploadDir)
-            ->setUploadedFileNamePattern('[YYYY]/[MM]/[DD]/[ulid].[extension]')
-            ->setRequired(false)
-            ->setFormTypeOption('attr', [
-                'accept' => 'image/jpeg,image/png,image/webp',
-            ])
-            ->mimeTypes('image/jpeg,image/png,image/webp')
-            ->maxSize('2M')
-            ->setHelp('JPG, PNG, WEBP, max. 2 MB.')
-        ;
+        foreach (['thumbnail' => 'thumbnail', 'thumbnailLight' => 'thumbnail_light'] as $property => $label) {
+            $field = ImageField::new($property, 'crud.task.'.$label)
+                ->setBasePath('/'.$this->basePath)
+                ->setUploadDir($this->uploadDir)
+                ->setUploadedFileNamePattern('[YYYY]/[MM]/[DD]/[ulid].[extension]')
+                ->setRequired(false)
+                ->setFormTypeOption('attr', [
+                    'accept' => 'image/jpeg,image/png,image/webp',
+                ])
+                ->mimeTypes('image/jpeg,image/png,image/webp')
+                ->maxSize('2M')
+                ->setHelp('JPG, PNG, WEBP, max. 2 MB.')
+            ;
+
+            yield $property === 'thumbnail' ? $field : $field->hideOnIndex();
+        }
 
         yield TextField::new('namePl', 'crud.task.name_pl')
             ->onlyOnIndex()

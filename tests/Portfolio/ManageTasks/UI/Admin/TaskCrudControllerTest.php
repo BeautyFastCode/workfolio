@@ -8,11 +8,13 @@ use App\Identity\Shared\Infrastructure\Persistence\Doctrine\Entity\AdminUser;
 use App\Portfolio\ManageTasks\UI\Admin\TaskCrudController;
 use App\Portfolio\ManageTasks\UI\Admin\TaskTranslationCrudController;
 use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\Task;
+use App\Portfolio\Shared\Infrastructure\Persistence\Doctrine\Entity\TaskTranslation;
 use App\Shared\Domain\LocaleEnum;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\RouterInterface;
 
@@ -25,9 +27,13 @@ final class TaskCrudControllerTest extends WebTestCase
 {
     private KernelBrowser $client;
     private EntityManagerInterface $entityManager;
+    private string $uploadDir;
 
     protected function setUp(): void
     {
+        $this->uploadDir = sys_get_temp_dir().'/workfolio-admin-uploads-'.bin2hex(random_bytes(16));
+        $_ENV['IMAGE_UPLOAD_DIR'] = $this->uploadDir;
+
         $this->client = self::createClient();
         $this->client->disableReboot();
 
@@ -37,6 +43,13 @@ final class TaskCrudControllerTest extends WebTestCase
 
         $metadata = $this->entityManager->getMetadataFactory()->getAllMetadata();
         new SchemaTool($this->entityManager)->createSchema($metadata);
+    }
+
+    protected function tearDown(): void
+    {
+        new Filesystem()->remove($this->uploadDir);
+
+        parent::tearDown();
     }
 
     public function test_routes_keep_their_names_paths_and_methods(): void
@@ -62,14 +75,26 @@ final class TaskCrudControllerTest extends WebTestCase
 
     public function test_administrator_can_open_the_task_and_translation_forms(): void
     {
-        $this->loginAdministrator();
+        $administrator = new AdminUser();
+        $administrator->setEmail('admin@example.com');
+        $administrator->setUsername('admin');
+        $administrator->setRoles(['ROLE_ADMIN']);
+        $administrator->setEnabled(true);
+
+        $passwordHasher = self::getContainer()->get(UserPasswordHasherInterface::class);
+        self::assertInstanceOf(UserPasswordHasherInterface::class, $passwordHasher);
+        $administrator->setPassword($passwordHasher->hashPassword($administrator, 'Characteristic123!'));
+
+        $this->entityManager->persist($administrator);
+        $this->entityManager->flush();
+        $this->client->loginUser($administrator, 'admin');
 
         $this->client->request('GET', '/admin/en/task/new');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('form[name="Task"]');
         self::assertSelectorExists('[name="Task[position]"]');
-        self::assertSelectorExists('input[type="file"][accept="image/jpeg,image/png,image/webp"]');
+        self::assertSelectorCount(2, 'input[type="file"][accept="image/jpeg,image/png,image/webp"]');
         self::assertSelectorExists('.field-collection-add-button');
 
         $this->client->request('GET', '/admin/en/task-translation/new');
@@ -81,6 +106,56 @@ final class TaskCrudControllerTest extends WebTestCase
         self::assertSelectorExists('[name="TaskTranslation[description]"]');
         self::assertSelectorExists('[name="TaskTranslation[tools]"]');
         self::assertSelectorExists('[name="TaskTranslation[impact]"]');
+
+        $entity = new Task();
+        $entity->setPosition(1);
+        $translation = new TaskTranslation();
+        $translation->setLocale(LocaleEnum::EN);
+        $translation->setName('Example task');
+        $translation->setTools('PHP');
+        $translation->setImpact('Example task impact');
+        $entity->addTranslation($translation);
+        $entity->setThumbnail('base.png');
+        $this->entityManager->persist($entity);
+        $this->entityManager->flush();
+
+        $id = $entity->getId();
+        $editUrl = '/admin/en/task/'.$id.'/edit';
+        $formSelector = 'form[name="Task"]';
+        $lightField = 'Task[thumbnailLight]';
+
+        $baseImage = $this->uploadDir.'/base.png';
+        new Filesystem()->dumpFile($baseImage, base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWQ0AAAAASUVORK5CYII=',
+        ));
+
+        $previous = null;
+        for ($upload = 0; $upload < 2; ++$upload) {
+            $form = $this->client->request('GET', $editUrl)->filter($formSelector)->form();
+            $this->client->submit($form, [$lightField.'[file]' => $baseImage]);
+            self::assertResponseRedirects();
+            $entity = $this->entityManager->find(Task::class, $id);
+            self::assertInstanceOf(Task::class, $entity);
+            $light = $entity->getThumbnailLight();
+            self::assertNotNull($light);
+            self::assertNotSame($previous, $light);
+            self::assertFileExists($this->uploadDir.'/'.$light);
+            if ($previous !== null) {
+                self::assertFileDoesNotExist($this->uploadDir.'/'.$previous);
+            }
+
+            $previous = $light;
+        }
+
+        $form = $this->client->request('GET', $editUrl)->filter($formSelector)->form();
+        $this->client->submit($form, [$lightField.'[delete]' => true]);
+        self::assertResponseRedirects();
+        $entity = $this->entityManager->find(Task::class, $id);
+        self::assertInstanceOf(Task::class, $entity);
+        self::assertNull($entity->getThumbnailLight());
+        self::assertSame('base.png', $entity->getThumbnail());
+        self::assertFileDoesNotExist($this->uploadDir.'/'.$previous);
+        self::assertFileExists($baseImage);
     }
 
     public function test_administrator_can_create_and_edit_a_task_with_a_translation(): void

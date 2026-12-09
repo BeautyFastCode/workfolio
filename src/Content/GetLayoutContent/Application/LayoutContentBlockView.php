@@ -10,5 +10,6 @@ final readonly class LayoutContentBlockView
         public string $name,
         public ?string $content,
         public ?string $image,
+        public ?string $imageLight = null,
     ) {}
 }

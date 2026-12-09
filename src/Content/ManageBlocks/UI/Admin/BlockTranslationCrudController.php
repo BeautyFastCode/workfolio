@@ -53,17 +53,21 @@ class BlockTranslationCrudController extends AbstractCrudController
 
         yield TextareaField::new('content', 'crud.block_translation.content');
 
-        yield ImageField::new('image', 'crud.block_translation.image')
-            ->setBasePath('/'.$this->basePath)
-            ->setUploadDir('/'.$this->uploadDir)
-            ->setUploadedFileNamePattern('[YYYY]/[MM]/[DD]/[ulid].[extension]')
-            ->setRequired(false)
-            ->setFormTypeOption('attr', [
-                'accept' => 'image/jpeg,image/png,image/webp',
-            ])
-            ->mimeTypes('image/jpeg,image/png,image/webp')
-            ->maxSize('2M')
-            ->setHelp('JPG, PNG, WEBP, max. 2 MB.')
-        ;
+        foreach (['image' => 'image', 'imageLight' => 'image_light'] as $property => $label) {
+            $field = ImageField::new($property, 'crud.block_translation.'.$label)
+                ->setBasePath('/'.$this->basePath)
+                ->setUploadDir($this->uploadDir)
+                ->setUploadedFileNamePattern('[YYYY]/[MM]/[DD]/[ulid].[extension]')
+                ->setRequired(false)
+                ->setFormTypeOption('attr', [
+                    'accept' => 'image/jpeg,image/png,image/webp',
+                ])
+                ->mimeTypes('image/jpeg,image/png,image/webp')
+                ->maxSize('2M')
+                ->setHelp('JPG, PNG, WEBP, max. 2 MB.')
+            ;
+
+            yield $property === 'image' ? $field : $field->hideOnIndex();
+        }
     }
 }

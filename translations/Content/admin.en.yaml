@@ -76,4 +76,5 @@ crud:
             singular: Translation for block
         locale: Locale
         content: Content
-        image: Image
+        image: Default image
+        image_light: Light theme image

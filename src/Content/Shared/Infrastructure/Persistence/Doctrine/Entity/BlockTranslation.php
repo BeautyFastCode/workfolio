@@ -39,6 +39,10 @@ class BlockTranslation extends BaseEntity implements TranslationInterface, Times
     #[Assert\Length(max: 255)]
     private ?string $image = null;
 
+    #[ORM\Column(name: 'image_light', type: Types::STRING, length: 255, nullable: true)]
+    #[Assert\Length(max: 255)]
+    private ?string $imageLight = null;
+
     /**
      * @var Block
      */
@@ -82,5 +86,15 @@ class BlockTranslation extends BaseEntity implements TranslationInterface, Times
     public function setImage(?string $image): void
     {
         $this->image = $image;
+    }
+
+    public function getImageLight(): ?string
+    {
+        return $this->imageLight;
+    }
+
+    public function setImageLight(?string $imageLight): void
+    {
+        $this->imageLight = $imageLight;
     }
 }

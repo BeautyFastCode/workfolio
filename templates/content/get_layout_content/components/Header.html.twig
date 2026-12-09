@@ -52,25 +52,12 @@
             </div>
 
             {% set image = this.data.blockImage('image') %}
+            {% set imageLight = this.data.blockImageLight('image') %}
             {% set image_alt = this.data.blockContent('image') %}
 
             <div class="col-12 col-md-5 order-1 order-md-2 text-center">
                 <div class="mx-auto">
-                    <div class="image-x-box">
-                        {% if image %}
-                            <img
-                                src="{{ asset(image_base_path ~ '/' ~ image) }}"
-                                alt="{{ image_alt }}"
-                                loading="lazy"
-                            >
-                        {% else %}
-                            <div class="image-x-line1"></div>
-                            <div class="image-x-line2"></div>
-                            <div class="image-x-fallback">
-                                <i class="fa-solid fa-image fa-3x text-accent opacity-50"></i>
-                            </div>
-                        {% endif %}
-                    </div>
+                    <twig:ThemedImage :image="image" :lightImage="imageLight" :alt="image_alt" />
                 </div>
             </div>
         </div>

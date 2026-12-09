@@ -3,21 +3,7 @@
 
     {% for task in this.data %}
         <div class="col-md-3">
-            <div class="image-x-box">
-                {% if task.thumbnail %}
-                    <img
-                        src="{{ asset(image_base_path ~ '/' ~ task.thumbnail) }}"
-                        alt="{{ task.name }}"
-                        loading="lazy"
-                    >
-                {% else %}
-                    <div class="image-x-line1"></div>
-                    <div class="image-x-line2"></div>
-                    <div class="image-x-fallback">
-                        <i class="fa-solid fa-image fa-3x text-accent opacity-50"></i>
-                    </div>
-                {% endif %}
-            </div>
+            <twig:ThemedImage :image="task.thumbnail" :lightImage="task.thumbnailLight" :alt="task.name" />
         </div>
 
         <div class="col-md-9">

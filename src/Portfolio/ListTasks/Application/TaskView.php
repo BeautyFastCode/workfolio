@@ -12,5 +12,6 @@ final readonly class TaskView
         public ?string $description,
         public ?string $tools,
         public ?string $impact,
+        public ?string $thumbnailLight = null,
     ) {}
 }

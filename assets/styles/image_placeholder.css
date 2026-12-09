@@ -44,9 +44,14 @@
 
     img {
         width: 100%;
+        height: auto;
         max-width: 17.5rem;
         aspect-ratio: 1 / 1;
         object-fit: cover;
         display: block;
+
+        &:not([src]) {
+            display: none;
+        }
     }
 }
